@@ -54,6 +54,7 @@ public class PantheonCalculator.MainWindow : Gtk.ApplicationWindow {
     private const string ACTION_UNDO = "action-undo";
     private const string ACTION_COPY = "action-copy";
     private const string ACTION_PASTE = "action-paste";
+    private const int RESPONSE_CLEAR = 1;
 
     private const ActionEntry[] ACTION_ENTRIES = {
         { ACTION_INSERT, action_insert, "s"},
@@ -451,14 +452,24 @@ public class PantheonCalculator.MainWindow : Gtk.ApplicationWindow {
         main_grid.append (basic_grid);
         main_grid.append (extended_revealer);
 
-        infobar_label = new Gtk.Label ("");
+        infobar_label = new Gtk.Label ("") {
+            wrap = true,
+            xalign = 0
+        };
 
         infobar = new Gtk.InfoBar () {
             message_type = Gtk.MessageType.WARNING,
             revealed = false,
-            show_close_button = false
+            show_close_button = true
         };
         infobar.add_child (infobar_label);
+        infobar.add_button (_("Clear"), RESPONSE_CLEAR);
+        infobar.close.connect (remove_error);
+        infobar.response.connect ((response_id) => {
+            if (response_id == RESPONSE_CLEAR) {
+                action_clear ();
+            }
+        });
 
         var global_box = new Gtk.Box (Gtk.Orientation.VERTICAL, 0);
         global_box.append (infobar);
@@ -605,8 +616,7 @@ public class PantheonCalculator.MainWindow : Gtk.ApplicationWindow {
                     remove_error ();
                 }
             } catch (Core.OUT_ERROR e) {
-                infobar_label.label = e.message;
-                infobar.revealed = true;
+                show_error (e.message);
             }
         } else {
             remove_error ();
@@ -665,8 +675,7 @@ public class PantheonCalculator.MainWindow : Gtk.ApplicationWindow {
                 button_mr.set_sensitive (true);
                 button_mc.set_sensitive (true);
             } catch (Core.OUT_ERROR e) {
-                infobar_label.label = e.message;
-                infobar.revealed = true;
+                show_error (e.message);
             }
         }
     }
@@ -679,8 +688,7 @@ public class PantheonCalculator.MainWindow : Gtk.ApplicationWindow {
                 var output = eval.evaluate (entry.get_text (), decimal_places);
                 memory_value += double.parse (output.replace (eval.scanner.decimal_symbol, "."));
             } catch (Core.OUT_ERROR e) {
-                infobar_label.label = e.message;
-                infobar.revealed = true;
+                show_error (e.message);
             }
         }
     }
@@ -691,8 +699,7 @@ public class PantheonCalculator.MainWindow : Gtk.ApplicationWindow {
                 var output = eval.evaluate (entry.get_text (), decimal_places);
                 memory_value -= double.parse (output.replace (eval.scanner.decimal_symbol, "."));
             } catch (Core.OUT_ERROR e) {
-                infobar_label.label = e.message;
-                infobar.revealed = true;
+                show_error (e.message);
             }
         }
     }
@@ -821,6 +828,14 @@ public class PantheonCalculator.MainWindow : Gtk.ApplicationWindow {
 
     private void remove_error () {
         infobar.revealed = false;
+    }
+
+    private void show_error (string details) {
+        infobar_label.label = "%s\n%s".printf (
+            _("Calculator could not solve this. Check the numbers, symbols, and parentheses, then try again."),
+            _("Details: %s").printf (details)
+        );
+        infobar.revealed = true;
     }
 
     private void replace_text (string new_text, int new_text_length, ref int position) {
